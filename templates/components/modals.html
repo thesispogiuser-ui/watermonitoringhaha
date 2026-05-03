@@ -1,0 +1,262 @@
+  <!-- ══════════════════════════════════════════════
+       MERGED REPORTS MODAL
+       View: year → month → day breakdown → PDF download
+       Replaces separate Daily/Monthly report buttons
+  ══════════════════════════════════════════════ -->
+  <div id="reportsModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;z-index:99999;background:rgba(0,0,0,0.82);align-items:center;justify-content:center;padding:16px;box-sizing:border-box;">
+    <div style="background:var(--card,#111827);border:1px solid rgba(56,189,248,0.2);border-radius:16px;width:100%;max-width:760px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+
+      <!-- Header -->
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid rgba(56,189,248,0.12);flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <!-- Breadcrumb nav -->
+          <span id="rpt-crumb-year" style="font-size:13px;font-weight:700;color:var(--cyan,#38bdf8);cursor:pointer;" onclick="rptGoYear()">📊 Reports</span>
+          <span id="rpt-crumb-month" style="font-size:13px;font-weight:700;color:var(--text,#e2e8f0);display:none;">
+            <span style="color:var(--text-muted,#64748b);margin:0 6px;">›</span>
+            <span id="rpt-crumb-month-label" style="cursor:pointer;" onclick="rptGoMonth()"></span>
+          </span>
+          <span id="rpt-crumb-day" style="font-size:13px;font-weight:700;color:var(--text,#e2e8f0);display:none;">
+            <span style="color:var(--text-muted,#64748b);margin:0 6px;">›</span>
+            <span id="rpt-crumb-day-label"></span>
+          </span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <select id="rptSubmeterSel" style="display:none;">
+            <option value="A" selected>Submeter 1</option>
+          </select>
+          <button id="rptDownloadBtn" onclick="rptDownloadPDF()" style="display:none;padding:7px 14px;background:rgba(56,189,248,0.12);color:var(--cyan,#38bdf8);border:1px solid rgba(56,189,248,0.3);border-radius:7px;font-size:11px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;">
+            ⬇ Download PDF
+          </button>
+          <button onclick="closeReportsModal()" style="padding:7px 14px;background:rgba(248,113,113,0.1);color:#f87171;border:1px solid rgba(248,113,113,0.25);border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">✕ Close</button>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div id="rptBody" style="flex:1;overflow-y:auto;padding:16px 20px;">
+        <div id="rptLoading" style="text-align:center;color:var(--text-muted,#64748b);padding:40px;font-family:var(--font-mono,monospace);font-size:13px;">⏳ Loading…</div>
+
+        <!-- ── View 1: Year / Month grid ── -->
+        <div id="rptYearView" style="display:none;">
+          <p style="font-size:11px;color:var(--text-muted,#64748b);margin-bottom:14px;font-family:var(--font-mono,monospace);">Select a month to view its daily breakdown and generate a PDF report.</p>
+          <div id="rptYearGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;"></div>
+        </div>
+
+        <!-- ── View 2: Month / Day list ── -->
+        <div id="rptMonthView" style="display:none;">
+          <div id="rptMonthSummary" style="background:var(--bg,#0a0f1a);border:1px solid rgba(56,189,248,0.12);border-radius:10px;padding:14px 16px;margin-bottom:14px;font-size:12px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);"></div>
+          <div id="rptDayList" style="display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+
+        <!-- ── View 3: PDF preview iframe ── -->
+        <div id="rptPdfView" style="display:none;height:60vh;">
+          <iframe id="rptPdfFrame" src="" frameborder="0" style="width:100%;height:100%;border-radius:8px;background:#fff;"></iframe>
+        </div>
+      </div>
+
+      <!-- PDF action bar (shown when PDF is previewed) -->
+      <div id="rptPdfBar" style="display:none;padding:12px 20px;border-top:1px solid rgba(56,189,248,0.12);display:none;gap:10px;flex-shrink:0;">
+        <button onclick="rptGoMonth()" style="padding:8px 16px;background:rgba(100,116,139,0.15);color:var(--text-muted,#64748b);border:1px solid rgba(100,116,139,0.25);border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;">← Back to Days</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keep legacy modals hidden (for JS compatibility) -->
+  <div class="pdf-modal" id="dailyPdfModal">
+    <div class="pdf-modal-content">
+      <div class="pdf-modal-header">
+        <span class="pdf-modal-title">📄 Daily Report Preview</span>
+        <div class="pdf-modal-actions">
+          <button class="btn-sm btn-sm-green" onclick="generateDailyPDF()">⬇ Download</button>
+          <button class="btn-sm btn-sm-danger" onclick="closeDailyPdfModal()">✕ Close</button>
+        </div>
+      </div>
+      <iframe id="dailyPdfFrame" src="" frameborder="0" style="flex:1;width:100%;border:none;background:#fff;"></iframe>
+    </div>
+  </div>
+  <div class="pdf-modal" id="monthlyPdfModal">
+    <div class="pdf-modal-content">
+      <div class="pdf-modal-header">
+        <span class="pdf-modal-title">📆 Monthly Report Preview</span>
+        <div class="pdf-modal-actions">
+          <button class="btn-sm btn-sm-green" onclick="downloadMonthlyPDFCurrent()">⬇ Download</button>
+          <button class="btn-sm btn-sm-danger" onclick="closeMonthlyPdfModal()">✕ Close</button>
+        </div>
+      </div>
+      <iframe id="monthlyPdfFrame" src="" frameborder="0" style="flex:1;width:100%;border:none;background:#fff;"></iframe>
+    </div>
+  </div>
+
+  <!-- Rate Settings Modal -->
+  <div class="rate-modal-overlay" id="rateSettingsModal" style="display:none !important;">
+    <div class="rate-modal-box">
+      <h3>⚙️ Rate Settings</h3>
+      <p>Set the price per cubic meter (m³) of water.</p>
+      <div class="rate-input-row">
+        <label>₱ per m³</label>
+        <input type="number" id="rateInput" min="0.01" step="0.01" value="23" placeholder="e.g. 23"/>
+      </div>
+      <div class="rate-preview" id="ratePreview">
+        Current rate: <span id="ratePreviewVal">₱23.00</span> per m³<br>
+        Example: 10 m³ = <span id="ratePreviewEx">₱230.00</span><br>
+        Example: 40 m³ = <span id="ratePreviewEx30">₱920.00</span>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn-sm btn-sm-ghost" onclick="closeRateSettings()">Cancel</button>
+        <button class="btn-sm btn-sm-gold" onclick="applyRateSettings()">✔ Apply Rate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Device Settings Modal -->
+  <div class="rate-modal-overlay" id="deviceSettingsModal">
+    <div class="rate-modal-box" style="max-width:520px;">
+      <h3>📡 Device Settings</h3>
+      <p>Set the ESP32 IP addresses for each submeter. Update these when your device gets a new IP.</p>
+      <div style="margin:16px 0;">
+        <div>
+          <label style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.5px;">Submeter 1 IP</label>
+          <div style="display:flex;gap:4px;align-items:center;margin-top:4px;">
+            <input type="text" id="esp32IpInputA" value="" style="flex:1;padding:8px 10px;font-size:12px;border-radius:6px;border:1px solid var(--card-border);background:var(--bg);color:var(--text);font-family:var(--font-mono);" placeholder="e.g. 192.168.1.222"/>
+            <span id="ocrModeBadgeA" style="font-size:9px;font-weight:700;font-family:var(--font-mono);background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(56,189,248,.15);padding:3px 7px;border-radius:4px;">AI</span>
+          </div>
+        </div>
+        <!-- Hidden compat input for legacy JS -->
+        <input type="text" id="esp32IpInputB" value="" style="display:none;"/>
+        <span id="ocrModeBadgeB" style="display:none;"></span>
+      </div>
+      <div class="rate-preview" style="font-size:11px;">
+        💡 Find ESP32 IP in your router's connected devices list.
+      </div>
+      <div style="margin:12px 0 16px;">
+        <div>
+          <label style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.5px;">Submeter 1 Baseline (m³)</label>
+          <input type="number" step="0.001" id="baselineInputA" value="0" style="width:100%;padding:8px 10px;font-size:12px;border-radius:6px;border:1px solid var(--card-border);background:var(--bg);color:var(--text);font-family:var(--font-mono);margin-top:4px;" placeholder="e.g. 1754"/>
+        </div>
+        <!-- Hidden compat input for legacy JS -->
+        <input type="number" id="baselineInputB" value="0" style="display:none;"/>
+      </div>
+      <div class="rate-preview" style="font-size:11px;">
+        📏 Baseline = first meter reading. Consumption = current reading − baseline.
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button class="btn-sm btn-sm-ghost" onclick="closeDeviceSettings()">Cancel</button>
+        <button class="btn-sm btn-sm-gold" onclick="applyDeviceSettings()">💾 Save & Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logout Modal -->
+  <div class="logout-modal-overlay" id="logoutModal">
+    <div class="logout-modal">
+      <div class="logout-modal-icon">⚠️</div>
+      <h2>Log out?</h2>
+      <p>You will be redirected to the login page.</p>
+      <div class="logout-modal-btns">
+        <button class="btn-logout-yes" onclick="confirmLogout()">Yes, Logout</button>
+        <button class="btn-logout-no" onclick="closeLogoutModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leak History Modal (hidden, JS compat) -->
+  <div class="modal-overlay" id="leakHistoryModal" style="display:none !important;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">🔍 Leak Detection History</span>
+        <button class="btn-sm btn-sm-danger" onclick="closeLeakHistory()">✕ Close</button>
+      </div>
+      <div class="modal-body" id="leakHistoryBody">
+        <p id="leakHistoryEmpty" style="color:var(--text-muted);font-size:13px;text-align:center;padding:30px 0;">No leaks recorded yet.</p>
+        <div id="leakHistoryList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Recommendations Modal (hidden) -->
+  <div class="modal-overlay" id="aiRecommendModal" style="display:none !important;">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span class="modal-title">🤖 AI Leak Recommendations</span>
+        <button class="btn-sm btn-sm-danger" onclick="closeAIRecommendModal()">✕ Close</button>
+      </div>
+      <div class="modal-body" id="aiModalBody">
+        <div class="ai-loading" id="aiLoading">
+          <div class="ai-spinner"></div>
+          <p>Analyzing data and generating recommendations…</p>
+        </div>
+        <div class="ai-content" id="aiContent"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       DAILY REPORT DOWNLOAD MODAL
+       Pick a date → choose PDF or CSV → file downloads
+  ══════════════════════════════════════════════════════════ -->
+  <div id="dailyReportModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.82);align-items:center;justify-content:center;padding:16px;box-sizing:border-box;">
+    <div style="background:var(--card,#111827);border:1px solid rgba(56,189,248,0.3);border-radius:14px;width:100%;max-width:460px;box-shadow:0 24px 60px rgba(0,0,0,0.5);overflow:hidden;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid rgba(56,189,248,0.15);">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:20px;">📅</span>
+          <span style="font-size:14px;font-weight:800;color:var(--cyan,#38bdf8);">Daily Report</span>
+        </div>
+        <button onclick="closeDailyReportModal()" style="background:rgba(248,113,113,0.1);color:#f87171;border:1px solid rgba(248,113,113,0.25);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:18px 20px;">
+        <p style="font-size:12px;color:var(--text-muted,#64748b);margin:0 0 14px;line-height:1.5;">
+          Get detailed hourly readings for any specific day. The report includes meter readings, hourly consumption deltas, and totals.
+        </p>
+        <label style="display:block;font-size:10px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Select Date</label>
+        <input type="date" id="dailyReportDateInput"
+          style="width:100%;padding:10px 12px;background:var(--bg,#0a0f1a);color:var(--text,#e2e8f0);border:1px solid rgba(56,189,248,0.35);border-radius:8px;font-size:14px;font-family:var(--font-mono,monospace);box-sizing:border-box;margin-bottom:8px;">
+        <div id="dailyReportPreview" style="font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);min-height:18px;margin-bottom:14px;">Pick a date and choose a format below.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <button id="dailyDownloadPdfBtn" onclick="downloadDailyReportPDF()"
+            style="padding:11px 14px;background:rgba(56,189,248,0.15);color:var(--cyan,#38bdf8);border:1.5px solid rgba(56,189,248,0.4);border-radius:8px;font-size:12px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;">
+            <span style="font-size:15px;">📄</span> Download PDF
+          </button>
+          <button id="dailyDownloadCsvBtn" onclick="downloadDailyReportCSV()"
+            style="padding:11px 14px;background:rgba(74,222,128,0.12);color:var(--green,#4ade80);border:1.5px solid rgba(74,222,128,0.4);border-radius:8px;font-size:12px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;">
+            <span style="font-size:15px;">📊</span> Download CSV
+          </button>
+        </div>
+        <div id="dailyReportMsg" style="margin-top:12px;font-size:11px;text-align:center;font-family:var(--font-mono,monospace);min-height:16px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       MONTHLY REPORT DOWNLOAD MODAL
+       Pick a month → choose PDF or CSV → file downloads
+  ══════════════════════════════════════════════════════════ -->
+  <div id="monthlyReportModal" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.82);align-items:center;justify-content:center;padding:16px;box-sizing:border-box;">
+    <div style="background:var(--card,#111827);border:1px solid rgba(251,191,36,0.3);border-radius:14px;width:100%;max-width:460px;box-shadow:0 24px 60px rgba(0,0,0,0.5);overflow:hidden;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid rgba(251,191,36,0.15);">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:20px;">📆</span>
+          <span style="font-size:14px;font-weight:800;color:var(--gold,#fbbf24);">Monthly History Report</span>
+        </div>
+        <button onclick="closeMonthlyReportModal()" style="background:rgba(248,113,113,0.1);color:#f87171;border:1px solid rgba(248,113,113,0.25);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">✕</button>
+      </div>
+      <div style="padding:18px 20px;">
+        <p style="font-size:12px;color:var(--text-muted,#64748b);margin:0 0 14px;line-height:1.5;">
+          Get a full summary of consumption for a selected month, including a day-by-day breakdown, total usage, and active days.
+        </p>
+        <label style="display:block;font-size:10px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Select Month</label>
+        <input type="month" id="monthlyReportMonthInput"
+          style="width:100%;padding:10px 12px;background:var(--bg,#0a0f1a);color:var(--text,#e2e8f0);border:1px solid rgba(251,191,36,0.35);border-radius:8px;font-size:14px;font-family:var(--font-mono,monospace);box-sizing:border-box;margin-bottom:8px;">
+        <div id="monthlyReportPreview" style="font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);min-height:18px;margin-bottom:14px;">Pick a month and choose a format below.</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <button id="monthlyDownloadPdfBtn" onclick="downloadMonthlyReportPDF()"
+            style="padding:11px 14px;background:rgba(251,191,36,0.15);color:var(--gold,#fbbf24);border:1.5px solid rgba(251,191,36,0.4);border-radius:8px;font-size:12px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;">
+            <span style="font-size:15px;">📄</span> Download PDF
+          </button>
+          <button id="monthlyDownloadCsvBtn" onclick="downloadMonthlyReportCSV()"
+            style="padding:11px 14px;background:rgba(74,222,128,0.12);color:var(--green,#4ade80);border:1.5px solid rgba(74,222,128,0.4);border-radius:8px;font-size:12px;font-weight:700;font-family:var(--font-mono,monospace);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s;">
+            <span style="font-size:15px;">📊</span> Download CSV
+          </button>
+        </div>
+        <div id="monthlyReportMsg" style="margin-top:12px;font-size:11px;text-align:center;font-family:var(--font-mono,monospace);min-height:16px;"></div>
+      </div>
+    </div>
+  </div>

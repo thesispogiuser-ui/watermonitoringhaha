@@ -1,0 +1,38 @@
+    <aside class="dash-sidebar">
+      <div class="sidebar-section-label">Navigation</div>
+      <button class="nav-btn active" onclick="showDashPage('dashMain');setSidebarActive(this)">
+        <span class="nav-btn-icon">🏠</span> Dashboard
+      </button>
+      <button class="nav-btn" onclick="showDashPage('historySection');setSidebarActive(this)">
+        <span class="nav-btn-icon">📋</span> History
+      </button>
+
+      <div class="sidebar-section-label">Submeter</div>
+      <div class="sidebar-submeter-card">
+        <div class="sidebar-submeter-label">Active Submeter</div>
+        <div class="submeter-btns">
+          <button id="btn-A" class="submeter-btn active" style="width:100%;">
+            <span class="submeter-dot"></span> Submeter 1
+          </button>
+        </div>
+        <p id="active-bldg-label" style="font-size:11px;color:var(--text-muted);margin-top:8px;font-family:var(--font-mono);">Monitoring: Submeter 1</p>
+      </div>
+
+      <div class="sidebar-section-label">Reports</div>
+      <button class="nav-btn" onclick="openDailyReportModal()">
+        <span class="nav-btn-icon">📅</span> Daily Report
+      </button>
+      <button class="nav-btn" onclick="openMonthlyReportModal()">
+        <span class="nav-btn-icon">📆</span> Monthly History Report
+      </button>
+      <button class="nav-btn" onclick="openReportsModal()">
+        <span class="nav-btn-icon">📊</span> Browse All Reports
+      </button>
+
+      <!-- Hidden compat inputs for legacy JS references -->
+      <div style="display:none;">
+        <input type="text" id="sidebarIpA" value=""/>
+        <input type="text" id="sidebarIpB" value=""/>
+        <button id="btn-B" class="submeter-btn"></button>
+      </div>
+    </aside>

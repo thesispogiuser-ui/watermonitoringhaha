@@ -1,0 +1,377 @@
+<section id="dashMain" class="page active">
+
+  <!-- Hidden compat stubs -->
+  <div id="alertBox" class="alert-bar hidden" style="display:none !important;">
+    <div class="alert-bar-text"></div>
+    <button class="btn-ai-recommend" onclick="openAIRecommendModal()"></button>
+  </div>
+  <div style="display:none;"><span id="estimatedBill"></span></div>
+  <div style="display:none;" id="dashRecoPanel"><div id="dashRecoContent"></div></div>
+
+  <!-- KPI Row -->
+  <div class="kpi-row" style="margin-bottom:10px;grid-template-columns:1fr 1fr;">
+    <div class="kpi-card kpi-card-blue">
+      <div class="kpi-card-top"><div class="kpi-label">Today's Usage</div><div class="kpi-icon">💧</div></div>
+      <div class="kpi-value" id="dailyConsumption">0.000 m³</div>
+      <div class="kpi-sub" id="dailyLiters">0 L today</div>
+    </div>
+    <div class="kpi-card kpi-card-gold">
+      <div class="kpi-card-top"><div class="kpi-label">Total This Month</div><div class="kpi-icon">📆</div></div>
+      <div class="kpi-value" id="totalConsumption">0.000 m³</div>
+      <div class="kpi-sub" id="percentageChange">—</div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       REPORT DOWNLOAD BUTTONS
+       Two clearly-labeled buttons: Daily Report and Monthly Report
+       Each opens a modal with date picker + PDF/CSV download
+  ══════════════════════════════════════════════════════════ -->
+  <style>
+    .report-btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 600px) {
+      .report-btn-grid { grid-template-columns: 1fr; }
+    }
+    .report-dl-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: linear-gradient(135deg, rgba(56,189,248,0.10) 0%, rgba(56,189,248,0.04) 100%);
+      border: 1.5px solid rgba(56,189,248,0.28);
+      border-radius: 11px;
+      cursor: pointer;
+      transition: all 0.18s;
+      width: 100%;
+      text-align: left;
+      box-sizing: border-box;
+      color: var(--text, #e2e8f0);
+    }
+    .report-dl-btn:hover {
+      background: linear-gradient(135deg, rgba(56,189,248,0.20) 0%, rgba(56,189,248,0.08) 100%);
+      border-color: rgba(56,189,248,0.55);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(56,189,248,0.18);
+    }
+    .report-dl-btn.gold {
+      background: linear-gradient(135deg, rgba(251,191,36,0.10) 0%, rgba(251,191,36,0.04) 100%);
+      border-color: rgba(251,191,36,0.32);
+    }
+    .report-dl-btn.gold:hover {
+      background: linear-gradient(135deg, rgba(251,191,36,0.20) 0%, rgba(251,191,36,0.08) 100%);
+      border-color: rgba(251,191,36,0.55);
+      box-shadow: 0 6px 20px rgba(251,191,36,0.18);
+    }
+    .report-dl-icon {
+      font-size: 28px;
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(56,189,248,0.15);
+      border-radius: 9px;
+    }
+    .report-dl-btn.gold .report-dl-icon { background: rgba(251,191,36,0.15); }
+    .report-dl-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .report-dl-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--cyan, #38bdf8);
+      font-family: var(--font-mono, monospace);
+      letter-spacing: .03em;
+    }
+    .report-dl-btn.gold .report-dl-title { color: var(--gold, #fbbf24); }
+    .report-dl-sub {
+      font-size: 10px;
+      color: var(--text-muted, #64748b);
+      font-family: var(--font-mono, monospace);
+      line-height: 1.4;
+    }
+  </style>
+
+  <div class="section-header" style="margin-top:6px;">
+    <div class="section-title">📥 Download Reports</div>
+  </div>
+  <div class="report-btn-grid">
+    <button class="report-dl-btn" onclick="openDailyReportModal()" type="button" aria-label="Download daily report">
+      <div class="report-dl-icon">📅</div>
+      <div class="report-dl-text">
+        <div class="report-dl-title">Daily Report</div>
+        <div class="report-dl-sub">Detailed hourly readings for a specific day</div>
+      </div>
+    </button>
+    <button class="report-dl-btn gold" onclick="openMonthlyReportModal()" type="button" aria-label="Download monthly history report">
+      <div class="report-dl-icon">📆</div>
+      <div class="report-dl-text">
+        <div class="report-dl-title">Monthly History Report</div>
+        <div class="report-dl-sub">Full summary of usage for a selected month</div>
+      </div>
+    </button>
+  </div>
+
+  <style>
+    .meter-hero {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 18px;
+      align-items: center;
+      padding: 8px 0;
+    }
+    @media(max-width:960px) {
+      .meter-hero { grid-template-columns: 1fr; justify-items: center; }
+      .meter-capture-col { width:100%; max-width:360px; }
+    }
+
+    .meter-ring-wrap { display:flex; align-items:center; justify-content:center; }
+    .meter-ring-outer {
+      position:relative; width:340px; height:340px; border-radius:50%;
+      background:conic-gradient(from 200deg,rgba(56,189,248,0.18),rgba(56,189,248,0.03) 40%,rgba(74,222,128,0.07) 70%,rgba(56,189,248,0.12));
+      box-shadow:0 6px 32px rgba(0,0,0,0.25);
+      display:flex; align-items:center; justify-content:center;
+    }
+    .meter-ring-outer::before { content:''; position:absolute; inset:4px; border-radius:50%; border:2px solid rgba(56,189,248,0.14); pointer-events:none; }
+    .meter-ring-outer::after  { content:''; position:absolute; inset:12px; border-radius:50%; border:1px solid rgba(56,189,248,0.07); pointer-events:none; }
+    .meter-ring-inner {
+      width:305px; height:305px; border-radius:50%; overflow:hidden; position:relative;
+      border:2px solid rgba(56,189,248,0.22); box-shadow:inset 0 0 22px rgba(0,0,0,0.14); background:var(--bg);
+    }
+    .meter-ring-inner img { width:100%; height:100%; object-fit:cover; display:block; transition:opacity .4s; }
+    .meter-ring-inner .ph {
+      position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+      flex-direction:column; color:var(--text-muted); font-size:11px; text-align:center;
+      padding:20px; font-family:var(--font-mono); gap:6px;
+    }
+    .meter-badge {
+      position:absolute; bottom:18px; left:50%; transform:translateX(-50%); z-index:2;
+      background:rgba(10,18,32,0.94); border:1.5px solid rgba(56,189,248,0.28);
+      border-radius:22px; padding:6px 22px; backdrop-filter:blur(14px);
+      box-shadow:0 4px 16px rgba(0,0,0,0.22); white-space:nowrap;
+      display:flex; align-items:center; gap:6px;
+    }
+    .meter-badge-val  { font-family:var(--font-mono); font-size:22px; font-weight:800; color:var(--cyan); letter-spacing:1.5px; }
+    .meter-badge-unit { font-size:11px; color:var(--text-muted); font-weight:600; }
+    /* capture time — top-left overlay */
+    .meter-cap-ts {
+      position:absolute; top:14px; left:14px; z-index:2;
+      font-family:var(--font-mono); font-size:9px; color:rgba(255,255,255,0.6);
+      background:rgba(0,0,0,0.45); padding:3px 9px; border-radius:10px;
+    }
+    /* next capture countdown — top-right */
+    .meter-cd { position:absolute; top:10px; right:12px; display:flex; flex-direction:column; align-items:center; gap:1px; z-index:2; }
+    @keyframes ring-glow { 0%,100%{box-shadow:0 6px 32px rgba(56,189,248,0.08);}50%{box-shadow:0 6px 42px rgba(56,189,248,0.24);} }
+    .meter-ring-outer.live { animation:ring-glow 3s ease-in-out infinite; }
+    @keyframes img-pop { from{opacity:0;transform:scale(.97)} to{opacity:1;transform:scale(1)} }
+    .meter-ring-inner img.new-frame { animation:img-pop .4s ease-out forwards; }
+    @media(max-width:900px){ .meter-ring-outer{width:270px;height:270px;} .meter-ring-inner{width:240px;height:240px;} }
+
+    .meter-capture-col {
+      display:flex; flex-direction:column; gap:7px; align-self:center; min-width:228px; max-width:265px;
+    }
+    .mi-row {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:9px 13px; background:var(--card); border:1px solid var(--card-border); border-radius:8px;
+    }
+    .mi-label { font-size:9px; color:var(--text-muted); font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.4px; }
+    .mi-val   { font-family:var(--font-mono); font-weight:700; font-size:11px; }
+    .status-dot { display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:4px; }
+    .ocr-pill {
+      padding:7px 13px; background:var(--bg); border:1px solid var(--card-border);
+      border-radius:8px; font-size:10px; font-family:var(--font-mono); color:var(--text-muted);
+      word-break:break-all; line-height:1.5;
+    }
+    .capture-btn-main {
+      display:flex; align-items:center; justify-content:center; gap:8px;
+      padding:12px 16px; background:rgba(56,189,248,0.10);
+      border:1.5px solid rgba(56,189,248,0.32); border-radius:9px;
+      color:var(--cyan); font-size:12px; font-weight:700; font-family:var(--font-mono);
+      cursor:pointer; transition:all .18s; width:100%; letter-spacing:.03em;
+    }
+    .capture-btn-main:hover:not(:disabled) {
+      background:rgba(56,189,248,0.2); border-color:rgba(56,189,248,0.6);
+      transform:translateY(-1px); box-shadow:0 5px 18px rgba(56,189,248,0.18);
+    }
+    .capture-btn-main:active { transform:translateY(0); }
+    .capture-btn-main:disabled { opacity:.45; cursor:not-allowed; }
+    .capture-btn-main .cb-icon { font-size:17px; }
+  </style>
+
+  <div class="cam-card" style="margin-bottom:10px;padding:14px 16px;">
+    <div class="meter-hero">
+
+      <!-- CENTER: Meter ring with last ESP32 capture from DB -->
+      <div class="meter-ring-wrap">
+        <div class="meter-ring-outer live" id="submeter3dRing">
+          <div class="meter-ring-inner">
+            <img id="captureImg" alt="Meter capture" style="display:none;"/>
+            <div id="capturePlaceholder" class="ph">
+              <span style="font-size:30px;">📷</span>
+              <span>No capture yet</span>
+              <span style="font-size:10px;opacity:.5;">Click Manual Capture<br>or wait for hourly upload</span>
+            </div>
+          </div>
+          <!-- OCR reading badge -->
+          <div class="meter-badge">
+            <span class="meter-badge-val" id="meterReadingDisplay">—</span>
+            <span class="meter-badge-unit">m³</span>
+          </div>
+          <!-- Capture time top-left -->
+          <div class="meter-cap-ts" id="captureTimestampOverlay" style="display:none;"></div>
+          <!-- Next capture countdown top-right -->
+          <div class="meter-cd" id="captureCountdown" style="display:none;">
+            <span style="font-size:8px;color:rgba(255,255,255,.5);font-family:var(--font-mono);text-transform:uppercase;">Next</span>
+            <span style="font-size:10px;color:var(--cyan,#38bdf8);font-family:var(--font-mono);font-weight:700;" id="countdownNum">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Status + IP + Baseline controls -->
+      <div class="meter-capture-col">
+        <div class="mi-row">
+          <span class="mi-label">ESP32 Status</span>
+          <span class="mi-val" id="deviceStatusDisplay" style="color:var(--cyan);">
+            <span class="status-dot" id="espStatusDot" style="background:#64748b;"></span>
+            <span id="espStatusText">Checking…</span>
+          </span>
+        </div>
+        <div class="mi-row">
+          <span class="mi-label">Meter Reading</span>
+          <span class="mi-val" id="aiEdgeLastValue" style="color:var(--green);font-size:14px;">—</span>
+        </div>
+        <div class="mi-row">
+          <span class="mi-label">Last Capture</span>
+          <span class="mi-val" id="captureTimestamp" style="color:var(--text-muted);font-size:9px;">—</span>
+        </div>
+        <div class="mi-row">
+          <span class="mi-label">Next Capture</span>
+          <span class="mi-val" id="nextCaptureDisplay" style="color:var(--gold);font-size:9px;">Every 1 hour</span>
+        </div>
+        <div class="mi-row">
+          <span class="mi-label">Confidence</span>
+          <span class="mi-val" id="aiEdgeTimestamp" style="color:var(--text-muted);font-size:9px;">—</span>
+        </div>
+        <div class="mi-row">
+          <span class="mi-label">Baseline</span>
+          <span class="mi-val" id="baselineDisplay" style="color:var(--text-muted);font-size:9px;">— m³</span>
+        </div>
+        <div class="ocr-pill">
+          <span id="captureOcrBadge" style="display:none;"></span>
+          <span id="captureOcrFallback" style="opacity:.6;">OCR result will appear here</span>
+        </div>
+
+        <!-- Two action buttons -->
+        <div style="display:flex;gap:6px;width:100%;">
+          <button class="capture-btn-main" onclick="openIpModal()"
+            style="background:rgba(56,189,248,0.08);color:var(--cyan,#38bdf8);border-color:rgba(56,189,248,0.3);flex:1;">
+            <span class="cb-icon">📡</span> Set IP
+          </button>
+          <button class="capture-btn-main" onclick="openBaselineModal()"
+            style="background:rgba(251,191,36,0.08);color:var(--gold,#fbbf24);border-color:rgba(251,191,36,0.3);flex:1;">
+            <span class="cb-icon">⚙️</span> Set Baseline
+          </button>
+        </div>
+
+        <!-- Hidden compat -->
+        <button style="display:none;" id="manualCaptureBtn" onclick="manualCapture(this)"></button>
+      </div>
+
+      <!-- ── IP Modal ── -->
+      <div id="ipModal" style="display:none;position:fixed;inset:0;z-index:99999;
+           background:rgba(0,0,0,0.8);align-items:center;justify-content:center;">
+        <div style="background:var(--card,#111827);border:1px solid rgba(56,189,248,0.3);
+                    border-radius:14px;padding:24px;max-width:380px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+          <div style="font-size:14px;font-weight:800;color:var(--cyan,#38bdf8);margin-bottom:6px;">📡 Set ESP32 IP Address</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:16px;line-height:1.6;">
+            Enter the local IP of your ESP32 for Submeter 1.<br>
+            Check your router or Serial Monitor for the IP (e.g. 192.168.1.18).
+          </div>
+          <label style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);text-transform:uppercase;margin-bottom:4px;display:block;">Submeter 1 IP</label>
+          <input id="ipInputA" type="text" placeholder="e.g. 192.168.1.18"
+            style="width:100%;padding:10px;background:var(--bg);color:var(--text);
+                   border:1px solid rgba(56,189,248,0.4);border-radius:8px;font-size:13px;
+                   font-family:var(--font-mono);box-sizing:border-box;margin-bottom:12px;">
+          <input id="ipInputB" type="hidden" value="">
+          <div style="display:flex;gap:8px;">
+            <button onclick="saveIpSettings()"
+              style="flex:1;padding:10px;background:rgba(56,189,248,0.15);color:var(--cyan,#38bdf8);
+                     border:1px solid rgba(56,189,248,0.4);border-radius:8px;font-weight:700;cursor:pointer;">
+              ✓ Save IP
+            </button>
+            <button onclick="document.getElementById('ipModal').style.display='none'"
+              style="padding:10px 16px;background:rgba(100,116,139,0.1);color:var(--text-muted);
+                     border:1px solid rgba(100,116,139,0.2);border-radius:8px;cursor:pointer;">
+              Cancel
+            </button>
+          </div>
+          <div id="ipMsg" style="margin-top:10px;font-size:11px;text-align:center;"></div>
+        </div>
+      </div>
+
+      <!-- ── Baseline Modal ── -->
+      <div id="baselineModal" style="display:none;position:fixed;inset:0;z-index:99999;
+           background:rgba(0,0,0,0.8);align-items:center;justify-content:center;">
+        <div style="background:var(--card,#111827);border:1px solid rgba(251,191,36,0.3);
+                    border-radius:14px;padding:24px;max-width:380px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+          <div style="font-size:14px;font-weight:800;color:var(--gold,#fbbf24);margin-bottom:6px;">⚙️ Set Baseline Reading</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:16px;line-height:1.6;">
+            Enter the meter reading to use as the starting point.<br>
+            Consumption will be calculated from this value onwards.<br>
+            <span style="color:var(--gold);">Example: enter 1.6960 to start from the 8:00 AM reading.</span>
+          </div>
+          <label style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);text-transform:uppercase;margin-bottom:4px;display:block;">Submeter</label>
+          <select id="baselineSubmeter"
+            style="width:100%;padding:10px;background:var(--bg);color:var(--text);
+                   border:1px solid rgba(251,191,36,0.4);border-radius:8px;font-size:13px;
+                   font-family:var(--font-mono);box-sizing:border-box;margin-bottom:10px;">
+            <option value="1">Submeter 1</option>
+          </select>
+          <label style="font-size:10px;color:var(--text-muted);font-family:var(--font-mono);text-transform:uppercase;margin-bottom:4px;display:block;">Baseline Value (m³)</label>
+          <input id="baselineInput" type="number" step="0.0001" placeholder="e.g. 1.6960"
+            style="width:100%;padding:10px;background:var(--bg);color:var(--text);
+                   border:1px solid rgba(251,191,36,0.4);border-radius:8px;font-size:14px;
+                   font-family:var(--font-mono);box-sizing:border-box;margin-bottom:12px;">
+          <div style="display:flex;gap:8px;">
+            <button onclick="saveBaseline()"
+              style="flex:1;padding:10px;background:rgba(251,191,36,0.15);color:var(--gold,#fbbf24);
+                     border:1px solid rgba(251,191,36,0.4);border-radius:8px;font-weight:700;cursor:pointer;">
+              ✓ Save Baseline
+            </button>
+            <button onclick="document.getElementById('baselineModal').style.display='none'"
+              style="padding:10px 16px;background:rgba(100,116,139,0.1);color:var(--text-muted);
+                     border:1px solid rgba(100,116,139,0.2);border-radius:8px;cursor:pointer;">
+              Cancel
+            </button>
+          </div>
+          <div id="baselineMsg" style="margin-top:10px;font-size:11px;text-align:center;"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Hidden compat elements -->
+  <div style="display:none;"><span id="aiEdgeRate">—</span><span id="aiEdgeFlowStatus">—</span><span id="aiEdgeError">—</span></div>
+  <div id="adminEdgeControls" style="display:none !important;"><div id="aiEdgeStatusCard"></div></div>
+  <div style="display:none;" id="cameraWrapperA"><img id="esp32StreamA" crossorigin="anonymous"/><p id="camOfflineMsgA"></p></div>
+  <div style="display:none;" id="cameraWrapperB"><img id="esp32StreamB" crossorigin="anonymous"/><p id="camOfflineMsgB"></p></div>
+  <div style="display:none;" id="ocrValueDisplayA"></div><div style="display:none;" id="ocrValueDisplayB"></div>
+  <span style="display:none;" id="camStatusA"></span><span style="display:none;" id="camStatusB"></span>
+  <button style="display:none;" id="camConnectBtnA"></button><button style="display:none;" id="camStopBtnA"></button>
+  <button style="display:none;" id="camConnectBtnB"></button><button style="display:none;" id="camStopBtnB"></button>
+  <div style="display:none;" id="camActiveLabel"></div>
+
+  <div class="section-header"><div class="section-title">Live Consumption</div></div>
+  <div style="margin-bottom:10px;">
+    <div class="chart-card">
+      <div class="chart-card-head"><div class="chart-card-title">📈 Consumption (m³)</div><div class="chart-card-badge">Real-time</div></div>
+      <canvas id="consumptionChart" height="100"></canvas>
+    </div>
+  </div>
+  <div style="display:none;"><canvas id="leakChart"></canvas></div>
+</section>

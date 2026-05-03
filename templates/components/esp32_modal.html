@@ -1,0 +1,359 @@
+  <!-- ══════════════════════════════════════════════════════════════
+       ESP32 CONTROL PANEL MODAL
+       Opens when user clicks the "📷 ESP32" button in the sidebar.
+       Shows: live IP, online status, camera settings sliders,
+              live preview, capture schedule, and offline SD log info.
+  ══════════════════════════════════════════════════════════════ -->
+  <div id="esp32Modal"
+    style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;
+           z-index:99999;background:rgba(0,0,0,0.88);align-items:center;
+           justify-content:center;padding:14px;box-sizing:border-box;">
+    <div style="background:var(--card,#111827);border:1px solid rgba(56,189,248,0.22);
+                border-radius:16px;width:100%;max-width:900px;max-height:92vh;
+                display:flex;flex-direction:column;overflow:hidden;
+                box-shadow:0 28px 70px rgba(0,0,0,0.55);">
+
+      <!-- Header -->
+      <div style="display:flex;align-items:center;justify-content:space-between;
+                  padding:14px 20px;border-bottom:1px solid rgba(56,189,248,0.12);flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:18px;">📷</span>
+          <div>
+            <div style="font-size:13px;font-weight:800;color:var(--cyan,#38bdf8);">ESP32 Control Panel</div>
+            <div style="font-size:10px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);">
+              IP: <span id="esp32ModalIp" style="color:var(--cyan,#38bdf8);">—</span>
+              &nbsp;·&nbsp;
+              <span id="esp32ModalStatus" style="color:var(--text-muted,#64748b);">Checking…</span>
+              &nbsp;·&nbsp;
+              Schedule: <span style="color:var(--gold,#fbbf24);">12:00 PM – 12:00 AM</span> · Every 60 min
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button onclick="esp32PanelRefresh()"
+            style="padding:6px 12px;background:rgba(56,189,248,0.10);color:var(--cyan,#38bdf8);
+                   border:1px solid rgba(56,189,248,0.25);border-radius:7px;font-size:11px;
+                   font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+            🔄 Refresh
+          </button>
+          <button onclick="closeESP32Modal()"
+            style="padding:6px 12px;background:rgba(248,113,113,0.10);color:#f87171;
+                   border:1px solid rgba(248,113,113,0.25);border-radius:7px;font-size:11px;
+                   font-weight:700;cursor:pointer;">
+            ✕ Close
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab bar -->
+      <div style="display:flex;gap:0;border-bottom:1px solid rgba(56,189,248,0.10);flex-shrink:0;padding:0 16px;">
+        <button class="esp32-tab active" id="esp32TabCamera" onclick="esp32ShowTab('camera')"
+          style="padding:10px 16px;font-size:11px;font-weight:700;cursor:pointer;
+                 background:none;border:none;border-bottom:2px solid var(--cyan,#38bdf8);
+                 color:var(--cyan,#38bdf8);font-family:var(--font-mono,monospace);">📸 Camera</button>
+        <button class="esp32-tab" id="esp32TabPreview" onclick="esp32ShowTab('preview')"
+          style="padding:10px 16px;font-size:11px;font-weight:700;cursor:pointer;
+                 background:none;border:none;border-bottom:2px solid transparent;
+                 color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);">🖼 Preview</button>
+        <button class="esp32-tab" id="esp32TabSchedule" onclick="esp32ShowTab('schedule')"
+          style="padding:10px 16px;font-size:11px;font-weight:700;cursor:pointer;
+                 background:none;border:none;border-bottom:2px solid transparent;
+                 color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);">⏱ Schedule</button>
+        <button class="esp32-tab" id="esp32TabLog" onclick="esp32ShowTab('log')"
+          style="padding:10px 16px;font-size:11px;font-weight:700;cursor:pointer;
+                 background:none;border:none;border-bottom:2px solid transparent;
+                 color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);">📋 Log</button>
+      </div>
+
+      <!-- Body (scrollable) -->
+      <div style="flex:1;overflow-y:auto;padding:16px 20px;">
+
+        <!-- ── TAB: Camera Settings ── -->
+        <div id="esp32TabContent-camera">
+          <p style="font-size:11px;color:var(--text-muted,#64748b);margin-bottom:14px;font-family:var(--font-mono,monospace);">
+            Adjust camera parameters below and click <strong style="color:var(--cyan,#38bdf8);">Apply to ESP32</strong>.
+            Changes are sent in real-time to the device at its current IP.
+          </p>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 28px;">
+
+            <!-- Left column -->
+            <div>
+              <!-- Quality -->
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <label style="font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;">Quality (1=best · 63=worst)</label>
+                  <span id="camQV" style="font-family:var(--font-mono,monospace);font-size:11px;color:var(--cyan,#38bdf8);font-weight:700;">10</span>
+                </div>
+                <input type="range" id="camQ" min="1" max="63" value="10"
+                  oninput="document.getElementById('camQV').textContent=this.value"
+                  style="width:100%;accent-color:var(--cyan,#38bdf8);">
+              </div>
+
+              <!-- Brightness -->
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <label style="font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;">Brightness</label>
+                  <span id="camBrV" style="font-family:var(--font-mono,monospace);font-size:11px;color:var(--cyan,#38bdf8);font-weight:700;">0</span>
+                </div>
+                <input type="range" id="camBr" min="-2" max="2" value="0"
+                  oninput="document.getElementById('camBrV').textContent=this.value"
+                  style="width:100%;accent-color:var(--cyan,#38bdf8);">
+              </div>
+
+              <!-- Contrast -->
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <label style="font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;">Contrast</label>
+                  <span id="camCoV" style="font-family:var(--font-mono,monospace);font-size:11px;color:var(--cyan,#38bdf8);font-weight:700;">0</span>
+                </div>
+                <input type="range" id="camCo" min="-2" max="2" value="0"
+                  oninput="document.getElementById('camCoV').textContent=this.value"
+                  style="width:100%;accent-color:var(--cyan,#38bdf8);">
+              </div>
+
+              <!-- Saturation -->
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <label style="font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;">Saturation</label>
+                  <span id="camSaV" style="font-family:var(--font-mono,monospace);font-size:11px;color:var(--cyan,#38bdf8);font-weight:700;">0</span>
+                </div>
+                <input type="range" id="camSa" min="-2" max="2" value="0"
+                  oninput="document.getElementById('camSaV').textContent=this.value"
+                  style="width:100%;accent-color:var(--cyan,#38bdf8);">
+              </div>
+
+              <!-- Sharpness -->
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <label style="font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;">Sharpness</label>
+                  <span id="camShV" style="font-family:var(--font-mono,monospace);font-size:11px;color:var(--cyan,#38bdf8);font-weight:700;">0</span>
+                </div>
+                <input type="range" id="camSh" min="-2" max="2" value="0"
+                  oninput="document.getElementById('camShV').textContent=this.value"
+                  style="width:100%;accent-color:var(--cyan,#38bdf8);">
+              </div>
+
+              <!-- LED Intensity -->
+              <div style="margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+                  <label style="font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;">LED Intensity (0=off)</label>
+                  <span id="camLedV" style="font-family:var(--font-mono,monospace);font-size:11px;color:var(--gold,#fbbf24);font-weight:700;">0</span>
+                </div>
+                <input type="range" id="camLed" min="0" max="255" value="0"
+                  oninput="document.getElementById('camLedV').textContent=this.value"
+                  style="width:100%;accent-color:var(--gold,#fbbf24);">
+              </div>
+            </div>
+
+            <!-- Right column -->
+            <div>
+              <!-- Resolution -->
+              <div style="margin-bottom:14px;">
+                <label style="display:block;font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Resolution (Framesize)</label>
+                <select id="camFS"
+                  style="width:100%;padding:8px 10px;background:var(--bg,#080d1a);
+                         color:var(--text,#e2e8f0);border:1px solid rgba(56,189,248,0.2);
+                         border-radius:7px;font-family:var(--font-mono,monospace);font-size:12px;">
+                  <option value="0">96×96</option>
+                  <option value="1">QQVGA 160×120</option>
+                  <option value="3">HQQVGA 240×176</option>
+                  <option value="4">QVGA 320×240</option>
+                  <option value="5">CIF 400×296</option>
+                  <option value="6" selected>VGA 640×480 (recommended)</option>
+                  <option value="7">SVGA 800×600</option>
+                  <option value="8">XGA 1024×768</option>
+                  <option value="9">HD 1280×720</option>
+                  <option value="10">SXGA 1280×1024</option>
+                  <option value="11">UXGA 1600×1200</option>
+                </select>
+              </div>
+
+              <!-- Gain Ceiling -->
+              <div style="margin-bottom:14px;">
+                <label style="display:block;font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Gain Ceiling</label>
+                <select id="camGain"
+                  style="width:100%;padding:8px 10px;background:var(--bg,#080d1a);
+                         color:var(--text,#e2e8f0);border:1px solid rgba(56,189,248,0.2);
+                         border-radius:7px;font-family:var(--font-mono,monospace);font-size:12px;">
+                  <option value="0">×2</option><option value="1">×4</option>
+                  <option value="2" selected>×8</option><option value="3">×16</option>
+                  <option value="4">×32</option><option value="5">×64</option>
+                  <option value="6">×128</option>
+                </select>
+              </div>
+
+              <!-- White Balance -->
+              <div style="margin-bottom:14px;">
+                <label style="display:block;font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">White Balance Mode</label>
+                <select id="camWB"
+                  style="width:100%;padding:8px 10px;background:var(--bg,#080d1a);
+                         color:var(--text,#e2e8f0);border:1px solid rgba(56,189,248,0.2);
+                         border-radius:7px;font-family:var(--font-mono,monospace);font-size:12px;">
+                  <option value="0" selected>Auto</option>
+                  <option value="1">Sunny</option><option value="2">Cloudy</option>
+                  <option value="3">Office</option><option value="4">Home</option>
+                </select>
+              </div>
+
+              <!-- Special Effect -->
+              <div style="margin-bottom:14px;">
+                <label style="display:block;font-size:10px;font-weight:700;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">Special Effect</label>
+                <select id="camFX"
+                  style="width:100%;padding:8px 10px;background:var(--bg,#080d1a);
+                         color:var(--text,#e2e8f0);border:1px solid rgba(56,189,248,0.2);
+                         border-radius:7px;font-family:var(--font-mono,monospace);font-size:12px;">
+                  <option value="0" selected>None</option>
+                  <option value="1">Negative</option><option value="2">Grayscale</option>
+                  <option value="3">Red Tint</option><option value="4">Green Tint</option>
+                  <option value="5">Blue Tint</option><option value="6">Sepia</option>
+                </select>
+              </div>
+
+              <!-- Toggle checkboxes -->
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);cursor:pointer;">
+                  <input type="checkbox" id="camAEC" checked style="accent-color:var(--cyan,#38bdf8);"> AEC (Auto Exp)
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);cursor:pointer;">
+                  <input type="checkbox" id="camAGC" checked style="accent-color:var(--cyan,#38bdf8);"> AGC (Auto Gain)
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);cursor:pointer;">
+                  <input type="checkbox" id="camHM" style="accent-color:var(--cyan,#38bdf8);"> H-Mirror
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);cursor:pointer;">
+                  <input type="checkbox" id="camVF" style="accent-color:var(--cyan,#38bdf8);"> V-Flip
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);cursor:pointer;">
+                  <input type="checkbox" id="camAWB" checked style="accent-color:var(--cyan,#38bdf8);"> Auto WB
+                </label>
+                <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);cursor:pointer;">
+                  <input type="checkbox" id="camAEC2" checked style="accent-color:var(--cyan,#38bdf8);"> AEC2
+                </label>
+              </div>
+            </div>
+
+          </div><!-- end grid -->
+
+          <!-- Apply + Reset buttons -->
+          <div style="display:flex;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(56,189,248,0.10);">
+            <button onclick="esp32ApplyCamera()"
+              style="padding:10px 22px;background:rgba(56,189,248,0.12);color:var(--cyan,#38bdf8);
+                     border:1px solid rgba(56,189,248,0.3);border-radius:8px;font-size:12px;
+                     font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+              💾 Apply to ESP32
+            </button>
+            <button onclick="esp32ResetCamera()"
+              style="padding:10px 22px;background:rgba(100,116,139,0.12);color:var(--text-muted,#64748b);
+                     border:1px solid rgba(100,116,139,0.25);border-radius:8px;font-size:12px;
+                     font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+              ↺ Reset Defaults
+            </button>
+            <button id="esp32BtnCaptureCamera" onclick="esp32ManualCapture()"
+              style="padding:10px 22px;background:rgba(74,222,128,0.10);color:var(--green,#4ade80);
+                     border:1px solid rgba(74,222,128,0.3);border-radius:8px;font-size:12px;
+                     font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+              📷 Capture Now
+            </button>
+            <button onclick="esp32Reboot()"
+              style="padding:10px 18px;background:rgba(251,191,36,0.08);color:var(--gold,#fbbf24);
+                     border:1px solid rgba(251,191,36,0.25);border-radius:8px;font-size:12px;
+                     font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+              ↺ Reboot Device
+            </button>
+          </div>
+
+          <!-- Camera result log -->
+          <div id="esp32CamLog"
+            style="margin-top:10px;background:var(--bg,#080d1a);border:1px solid rgba(56,189,248,0.12);
+                   border-radius:8px;padding:10px;font-family:var(--font-mono,monospace);font-size:10px;
+                   color:var(--text-muted,#64748b);max-height:100px;overflow-y:auto;white-space:pre-wrap;">
+Camera panel ready.\n</div>
+        </div><!-- end camera tab -->
+
+        <!-- ── TAB: Preview ── -->
+        <div id="esp32TabContent-preview" style="display:none;">
+          <!-- Stream status bar -->
+          <div id="esp32StreamStatusBar" style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:7px 12px;
+               background:rgba(56,189,248,0.05);border:1px solid rgba(56,189,248,0.15);border-radius:8px;">
+            <span id="esp32StreamDot" style="width:8px;height:8px;border-radius:50%;background:var(--text-muted,#64748b);display:inline-block;flex-shrink:0;"></span>
+            <span id="esp32StreamStatusTxt" style="font-size:10px;color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);">Idle — press Live Stream to start</span>
+          </div>
+          <div style="aspect-ratio:4/3;background:#050b14;border-radius:10px;overflow:hidden;
+                      display:flex;align-items:center;justify-content:center;position:relative;margin-bottom:12px;">
+            <img id="esp32PreviewImg" alt="meter" style="display:none;width:100%;height:100%;object-fit:cover;">
+            <div id="esp32PreviewPh" style="text-align:center;color:var(--text-muted,#64748b);
+                 font-family:var(--font-mono,monospace);font-size:12px;padding:20px;">
+              <div style="font-size:28px;margin-bottom:8px;">📡</div>
+              <div id="esp32PreviewPhText">Press <strong style="color:var(--cyan,#38bdf8);">Live Stream</strong> to start viewing</div>
+            </div>
+            <div style="position:absolute;top:8px;right:8px;font-family:var(--font-mono,monospace);
+                        font-size:9px;color:rgba(255,255,255,0.6);" id="esp32PreviewTs"></div>
+            <!-- Live badge shown when streaming -->
+            <div id="esp32LiveBadge" style="display:none;position:absolute;top:8px;left:8px;
+                 background:rgba(248,113,113,0.9);color:#fff;font-size:9px;font-weight:800;
+                 font-family:var(--font-mono,monospace);padding:3px 8px;border-radius:4px;
+                 letter-spacing:.08em;">● LIVE</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="esp32BtnCapturePreview" onclick="esp32ManualCapture()"
+              style="padding:9px 18px;background:rgba(74,222,128,0.10);color:var(--green,#4ade80);
+                     border:1px solid rgba(74,222,128,0.3);border-radius:7px;font-size:11px;
+                     font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+              📷 Capture Snapshot
+            </button>
+            <button id="esp32BtnStream" onclick="esp32StartStream()"
+              style="padding:9px 18px;background:rgba(56,189,248,0.15);color:var(--cyan,#38bdf8);
+                     border:1px solid rgba(56,189,248,0.4);border-radius:7px;font-size:11px;
+                     font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+              ▶ Live Stream
+            </button>
+            <button onclick="esp32StopStream()"
+              style="padding:9px 18px;background:rgba(248,113,113,0.08);color:#f87171;
+                     border:1px solid rgba(248,113,113,0.2);border-radius:7px;font-size:11px;
+                     font-weight:700;cursor:pointer;font-family:var(--font-mono,monospace);">
+              ⏹ Stop
+            </button>
+          </div>
+        </div>
+
+        <!-- ── TAB: Schedule ── -->
+        <div id="esp32TabContent-schedule" style="display:none;">
+          <div style="background:rgba(56,189,248,0.05);border:1px solid rgba(56,189,248,0.15);
+                      border-radius:10px;padding:14px 16px;margin-bottom:14px;font-size:12px;">
+            <div style="color:var(--cyan,#38bdf8);font-weight:700;margin-bottom:6px;">📅 Active Capture Window</div>
+            <div style="color:var(--text-muted,#64748b);font-family:var(--font-mono,monospace);font-size:11px;line-height:1.8;">
+              Start: <strong style="color:var(--text,#e2e8f0);">12:00 PM (noon)</strong><br>
+              End:   <strong style="color:var(--text,#e2e8f0);">12:00 AM (midnight)</strong><br>
+              Every: <strong style="color:var(--gold,#fbbf24);">60 minutes</strong><br>
+              Total: <strong style="color:var(--text,#e2e8f0);">12 captures/day</strong> (12:00, 13:00, 14:00 … 23:00 PH)
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted,#64748b);margin-bottom:10px;font-family:var(--font-mono,monospace);">
+            Today's schedule (Asia/Manila time):
+          </div>
+          <div id="esp32ScheduleList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;"></div>
+        </div>
+
+        <!-- ── TAB: Log ── -->
+        <div id="esp32TabContent-log" style="display:none;">
+          <div style="font-size:11px;color:var(--text-muted,#64748b);margin-bottom:10px;font-family:var(--font-mono,monospace);">
+            Activity log (latest events from this session):
+          </div>
+          <div id="esp32ActivityLog"
+            style="background:var(--bg,#080d1a);border:1px solid rgba(56,189,248,0.12);
+                   border-radius:8px;padding:12px;font-family:var(--font-mono,monospace);font-size:10px;
+                   color:var(--text-muted,#64748b);max-height:400px;overflow-y:auto;
+                   white-space:pre-wrap;line-height:1.6;">
+ESP32 panel opened.\n</div>
+          <button onclick="document.getElementById('esp32ActivityLog').innerHTML='Log cleared.\n'"
+            style="margin-top:8px;padding:6px 12px;background:rgba(248,113,113,0.08);color:#f87171;
+                   border:1px solid rgba(248,113,113,0.2);border-radius:6px;font-size:10px;cursor:pointer;">
+            🗑 Clear Log
+          </button>
+        </div>
+
+      </div><!-- end body -->
+    </div>
+  </div>
+  <!-- END ESP32 CONTROL PANEL -->

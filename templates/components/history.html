@@ -1,0 +1,31 @@
+      <section id="historySection" class="page">
+        <div class="history-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+            <h2 style="margin:0;display:flex;align-items:center;gap:10px;">
+              <span>📅 Monthly History</span>
+            </h2>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select id="historySubmeterFilter" style="display:none;">
+                <option value="all" selected>All Submeters</option>
+              </select>
+              <button class="btn-sm btn-sm-ghost" onclick="showDashPage('dashMain');setSidebarActiveById('dashMain')">← Back</button>
+            </div>
+          </div>
+
+          <!-- Month list -->
+          <div id="historyMonthView">
+            <p id="historyEmpty" style="color:var(--text-muted);font-size:13px;padding:20px 0;text-align:center;display:none;">No history yet.</p>
+            <ul id="historyMonthList" style="list-style:none;padding:0;margin:0;"></ul>
+          </div>
+
+          <!-- Day drill-down -->
+          <div id="historyDayView" style="display:none;">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+              <button class="btn-sm btn-sm-ghost" onclick="closeHistoryDayView()">← Months</button>
+              <span id="historyDayTitle" style="font-size:14px;font-weight:600;color:var(--text-primary,var(--text));"></span>
+            </div>
+            <div id="historyDaySummary" style="background:var(--bg-card,var(--card));border:1px solid var(--border,var(--card-border));border-radius:8px;padding:12px 16px;margin-bottom:12px;font-size:13px;color:var(--text-muted);"></div>
+            <ul id="historyDayList" style="list-style:none;padding:0;margin:0;"></ul>
+          </div>
+        </div>
+      </section>
